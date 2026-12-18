@@ -1,0 +1,22 @@
+Light Table sound library
+License: CC0 1.0 Universal (public domain dedication)
+
+These cartoon sound effects and music tracks were originally composed and
+synthesized for the Light Table animation studio. They are dedicated to the
+public domain under CC0 1.0. They are not recordings of anyone else's work.
+No attribution is required. You may use them freely in cartoons.
+
+Files:
+- boing.wav — Boing (0.90s). A springy cartoon bounce.
+- pop.wav — Pop (0.18s). A short bubble pop.
+- whoosh.wav — Whoosh (0.72s). A rush of air.
+- bonk.wav — Bonk (0.34s). A soft cartoon knock.
+- splash.wav — Splash (0.85s). Water with a few bubbles.
+- slide-whistle.wav — Slide Whistle (1.15s). A rising and falling whistle.
+- ding.wav — Ding (1.15s). A small bell.
+- tada.wav — Ta-da (1.70s). A short fanfare.
+- squeak.wav — Squeak (0.34s). A quick squeak.
+- bubble.wav — Bubble (0.55s). Two rising bubbles.
+- sunny-march.wav — Sunny March (14.80s). Upbeat cartoon march.
+- tip-toe.wav — Tip-Toe (19.50s). A quiet sneaky tune.
+
