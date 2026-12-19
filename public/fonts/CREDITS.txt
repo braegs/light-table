@@ -1,0 +1,15 @@
+Light Table cartoon fonts
+License: SIL Open Font License 1.1
+
+These fonts are bundled so lettering works with no internet connection.
+You can use them in your cartoons under the OFL. Keep the license if you
+share the font files themselves.
+
+- Bangers (Bangers-Regular.ttf) — Copyright 2010 The Bangers Project Authors.
+- Comic Neue Bold (ComicNeue-Bold.ttf) — Copyright 2014 The Comic Neue Project Authors.
+- Fredoka SemiBold (Fredoka-SemiBold.ttf) — Fredoka Project Authors.
+- Luckiest Guy (LuckiestGuy-Regular.ttf) — Astigmatic / The Luckiest Guy Project.
+- Permanent Marker (PermanentMarker-Regular.ttf) — Copyright 2010 Font Diner, Inc.
+
+Source: the OFL releases published through Google Fonts.
+Full license: public/fonts/OFL.txt

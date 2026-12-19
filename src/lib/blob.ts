@@ -1,3 +1,37 @@
+export async function decodeImage(blob: Blob): Promise<CanvasImageSource> {
+  if (!blob || blob.size === 0) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    return canvas
+  }
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(blob)
+    } catch {
+      /* fall through to Image for older browsers */
+    }
+  }
+  const url = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    image.decoding = 'sync'
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve()
+      image.onerror = () => reject(new Error('Could not read the picture'))
+      image.src = url
+    })
+    return image
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export function releaseImage(image: CanvasImageSource): void {
+  const closer = image as { close?: () => void }
+  if (typeof closer.close === 'function') closer.close()
+}
+
 export function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(

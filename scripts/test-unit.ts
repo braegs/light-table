@@ -1,5 +1,6 @@
 import { floodFill } from '../src/lib/floodFill.ts';
-import { holdFrameCount, projectDuration, remapDelete, remapInsert, remapMove } from '../src/lib/timeline.ts';
+import { BG_ID, MID_ID, migrateProject } from '../src/lib/migrate.ts';
+import { holdFrameCount, outputLength, outputStart, placeClip, projectDuration, remapDelete, remapInsert, remapMove, sourceAtOutput } from '../src/lib/timeline.ts';
 import { getInbetweenProvider, phase2Inbetween } from '../src/phase2/inbetween.ts';
 
 let failed = 0;
@@ -56,6 +57,14 @@ function pixel(data: Uint8ClampedArray, width: number, x: number, y: number): nu
   check('fill rejects out of bounds', floodFill(data, 4, 4, -1, 0, [1, 2, 3, 255], 0) === false);
 }
 
+{
+  const paper = grid(3, 3);
+  paint(paper, 3, 1, 1, [0, 0, 0, 200]);
+  floodFill(paper, 3, 3, 0, 0, [255, 0, 0, 255], 0, true);
+  check('smart fill colors empty paper', pixel(paper, 3, 0, 0)[0] === 255 && pixel(paper, 3, 0, 0)[3] === 255);
+  check('smart fill leaves opaque ink', pixel(paper, 3, 1, 1)[3] === 200);
+}
+
 check('empty cartoon is one frame long at 12fps', Math.abs(projectDuration(1, 12, []) - 1 / 12) < 1e-9);
 check(
   'boing extends a short cartoon',
@@ -73,6 +82,25 @@ check('reorder shifts a clip between the ends', remapMove(0, 2, 0) === 1);
 check('insert shifts later clips', remapInsert(3, 1) === 4 && remapInsert(0, 1) === 0);
 check('delete pulls later clips back', remapDelete(3, 1, 4) === 2);
 check('delete of the last frame parks its clip on the new last frame', remapDelete(3, 3, 3) === 2);
+
+const ink = new Blob(['ink'], { type: 'image/png' });
+const blank = new Blob(['blank'], { type: 'image/png' });
+const migrated = migrateProject(
+  {
+    version: 1,
+    name: 'Old',
+    fps: 12,
+    frames: [{ id: 'a', png: ink, guide: null }],
+    clips: [{ id: 'c', soundId: 'boing', name: 'Boing', track: 'sfx', startFrame: 0, durationSec: 0.4, volume: 1 }],
+  },
+  blank,
+);
+check('v1 ink lands on midground', !!migrated && migrated.frames[0].draw[MID_ID] === ink);
+check('v1 background is held', !!migrated && migrated.layers.find((layer) => layer.id === BG_ID)?.hold === true);
+check('holds expand', outputLength([1, 3, 2]) === 6);
+check('source of an expanded frame', sourceAtOutput([1, 3, 2], 3) === 1);
+check('a clip stays inside a hold', placeClip([4], 0, 2).startFrame === 2 && placeClip([4], 0, 2).offset === 2);
+check('output start skips earlier holds', outputStart([2, 3], 1) === 2);
 
 const provider = getInbetweenProvider();
 check('phase 2 provider is present and ungated', provider.id === 'xai-grok-inbetween' && provider.isConfigured() === false);

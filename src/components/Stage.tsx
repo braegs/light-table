@@ -1,24 +1,42 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react'
 
 export function Stage({
   hostRef,
-  hint,
+  paperRef,
   badge,
-  playing,
+  zoom,
+  pan,
+  floating,
+  children,
 }: {
-  hostRef: Ref<HTMLDivElement>;
-  hint: boolean;
-  badge: string;
-  playing: boolean;
+  hostRef: Ref<HTMLDivElement>
+  paperRef: Ref<HTMLDivElement>
+  badge: string
+  zoom: number
+  pan: { x: number; y: number }
+  floating: boolean
+  children?: ReactNode
 }) {
   return (
-    <div className="stage">
-      <div className={playing ? 'paper is-playing' : 'paper'} ref={hostRef} data-testid="paper">
-        {hint ? <div className="hint">Draw here</div> : null}
+    <div className="stage" ref={hostRef} data-testid="stage">
+      <div
+        className="paper"
+        ref={paperRef}
+        data-testid="paper"
+        style={{
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          transformOrigin: 'center center',
+          willChange: 'transform',
+        }}
+      >
+        <div className="hint" aria-hidden="true">
+          Draw here
+        </div>
         <div className="badge" data-testid="frame-readout">
           {badge}
         </div>
       </div>
+      {floating ? <div className="float-tools">{children}</div> : null}
     </div>
-  );
+  )
 }

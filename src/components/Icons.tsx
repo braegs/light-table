@@ -90,6 +90,38 @@ export function IconPlay(props: IconProps) {
   );
 }
 
+export function IconDropper(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} d="M14 4l6 6M9 9l8 8M7 15l-3 5 5-3 8-8-2-2-8 8z" />
+    </Svg>
+  );
+}
+
+export function IconLasso(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} d="M7 8c2-4 8-4 10 0s0 8-4 9-8 1-8-3 3-4 5-2" />
+    </Svg>
+  );
+}
+
+export function IconHand(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} d="M8 11V6.5a1.2 1.2 0 0 1 2.4 0V11M10.4 8.5a1.2 1.2 0 0 1 2.4 0V11M12.8 9.2a1.2 1.2 0 0 1 2.4 0V12M15.2 10.5a1.2 1.2 0 0 1 2.3.4V15c0 3-2 5-5 5h-1c-3 0-5-2-5-5v-4" />
+    </Svg>
+  );
+}
+
+export function IconText(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} d="M5 6h14M12 6v12" />
+    </Svg>
+  );
+}
+
 export function IconStop(props: IconProps) {
   return (
     <Svg {...props}>

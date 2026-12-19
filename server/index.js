@@ -14,13 +14,22 @@ const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const PORT = Number(process.env.PORT || 8787);
 const FPS_OK = new Set([6, 8, 12, 24]);
+const CPU_ENCODER = { name: 'libx264', gpu: false };
 let resolvedFfmpeg = null;
+let encoderChoice = null;
 
 const app = express();
 
 app.get('/api/health', async (_req, res) => {
   const ffmpeg = await resolveFfmpeg();
-  res.json({ ok: Boolean(ffmpeg), ffmpeg: Boolean(ffmpeg), ffmpegSource: ffmpeg?.source || null });
+  let encoder = null;
+  let gpu = false;
+  if (ffmpeg) {
+    const choice = await chooseEncoder(ffmpeg.command);
+    encoder = choice.name;
+    gpu = choice.gpu;
+  }
+  res.json({ ok: Boolean(ffmpeg), ffmpeg: Boolean(ffmpeg), ffmpegSource: ffmpeg?.source || null, encoder, gpu });
 });
 
 app.post('/api/export', async (req, res) => {
@@ -54,15 +63,15 @@ app.post('/api/export', async (req, res) => {
 
     const audioFiles = (uploaded.files.audio || []).slice().sort((a, b) => a.filename.localeCompare(b.filename));
     const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
-    const hold = clamp(Math.floor(Number(manifest.holdFrames) || 0), 0, 720);
-    if (hold > 0) {
-      const last = frames[frames.length - 1];
-      for (let extra = 1; extra <= hold; extra += 1) {
-        const filename = `frame_${String(frames.length + extra).padStart(4, '0')}.jpg`;
-        await fs.copyFile(last.path, path.join(dir, filename));
-      }
+    const repeats = Array.isArray(manifest.repeats) ? manifest.repeats : frames.map(() => 1);
+    const tail = clamp(Math.floor(Number(manifest.holdFrames) || 0), 0, 720);
+    const expanded = await expandFrames(dir, frames, repeats, tail);
+    if (expanded.count > 2000) {
+      res.status(400).json({ error: 'This cartoon is too long to export in one go.' });
+      await cleanup();
+      return;
     }
-    const duration = (frames.length + hold) / fps;
+    const duration = expanded.count / fps;
     const ffmpeg = await resolveFfmpeg();
     if (!ffmpeg) {
       res.status(500).json({
@@ -71,12 +80,22 @@ app.post('/api/export', async (req, res) => {
       await cleanup();
       return;
     }
-    const args = buildFfmpegArgs({ dir, fps, duration, audioFiles, clips });
-    await run(ffmpeg.command, args);
-
+    let encoder = await chooseEncoder(ffmpeg.command);
     const outfile = path.join(dir, 'cartoon.mp4');
+    try {
+      await run(ffmpeg.command, buildFfmpegArgs({ dir, fps, duration, audioFiles, clips, encoder, pattern: 'out_%04d.jpg' }));
+    } catch (error) {
+      if (encoder.name === 'libx264') throw error;
+      console.error(error);
+      encoder = { name: 'libx264', gpu: false };
+      encoderChoice = Promise.resolve(encoder);
+      await run(ffmpeg.command, buildFfmpegArgs({ dir, fps, duration, audioFiles, clips, encoder, pattern: 'out_%04d.jpg' }));
+    }
+
     const filename = safeName(manifest.name);
     sent = true;
+    res.setHeader('X-Light-Table-Accel', encoder.gpu ? 'gpu' : 'cpu');
+    res.setHeader('X-Light-Table-Encoder', encoder.name);
     res.download(outfile, `${filename}.mp4`, async () => {
       await cleanup();
     });
@@ -143,13 +162,16 @@ function receive(req, res, dir) {
   });
 }
 
-function buildFfmpegArgs({ dir, fps, duration, audioFiles, clips }) {
-  const args = [
-    '-y',
+function buildFfmpegArgs({ dir, fps, duration, audioFiles, clips, encoder, pattern }) {
+  const args = ['-y'];
+  if (encoder.name === 'h264_vaapi') {
+    args.push('-vaapi_device', process.env.VAAPI_DEVICE || '/dev/dri/renderD128');
+  }
+  args.push(
     '-framerate', String(fps),
     '-start_number', '1',
-    '-i', path.join(dir, 'frame_%04d.jpg'),
-  ];
+    '-i', path.join(dir, pattern || 'out_%04d.jpg'),
+  );
 
   const used = [];
   for (const clip of clips) {
@@ -170,7 +192,10 @@ function buildFfmpegArgs({ dir, fps, duration, audioFiles, clips }) {
   }
 
   const filter = [];
-  filter.push('[0:v]scale=1920:1080:in_range=pc:out_range=tv:flags=lanczos,format=yuv420p,setsar=1[v]');
+  const scale = encoder.name === 'h264_vaapi'
+    ? '[0:v]scale=1920:1080:in_range=pc:out_range=tv:flags=lanczos,format=nv12,hwupload[v]'
+    : '[0:v]scale=1920:1080:in_range=pc:out_range=tv:flags=lanczos,format=yuv420p,setsar=1[v]';
+  filter.push(scale);
 
   if (used.length === 0) {
     filter.push(`[${audioInput}:a]aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=48000[aout]`);
@@ -196,12 +221,7 @@ function buildFfmpegArgs({ dir, fps, duration, audioFiles, clips }) {
     '-filter_complex', filter.join(';'),
     '-map', '[v]',
     '-map', '[aout]',
-    '-c:v', 'libx264',
-    '-profile:v', 'high',
-    '-level:v', '4.0',
-    '-pix_fmt', 'yuv420p',
-    '-crf', '18',
-    '-preset', 'veryfast',
+    ...codecArgs(encoder),
     '-r', String(fps),
     '-c:a', 'aac',
     '-b:a', '192k',
@@ -260,6 +280,109 @@ function commandOk(command, args) {
     () => true,
     () => false,
   );
+}
+
+function chooseEncoder(ffmpeg) {
+  if (!encoderChoice) encoderChoice = detectEncoder(ffmpeg).catch(() => CPU_ENCODER);
+  return encoderChoice;
+}
+
+async function detectEncoder(ffmpeg) {
+  const listed = await encoderList(ffmpeg);
+  const names = [];
+  if (process.platform === 'darwin') names.push('h264_videotoolbox');
+  if (process.platform === 'win32') names.push('h264_nvenc', 'h264_qsv', 'h264_amf');
+  else names.push('h264_nvenc', 'h264_vaapi', 'h264_qsv', 'h264_amf');
+  for (const name of names) {
+    if (!listed.has(name)) continue;
+    if (name === 'h264_vaapi') {
+      try {
+        await fs.access(process.env.VAAPI_DEVICE || '/dev/dri/renderD128');
+      } catch {
+        continue;
+      }
+    }
+    if (await probeEncoder(ffmpeg, name)) return { name, gpu: true };
+  }
+  return CPU_ENCODER;
+}
+
+function encoderList(ffmpeg) {
+  return new Promise((resolve) => {
+    const child = spawn(ffmpeg, ['-hide_banner', '-encoders'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    child.stdout.on('data', (chunk) => {
+      out += chunk.toString();
+    });
+    child.on('error', () => resolve(new Set()));
+    child.on('close', () => {
+      const found = new Set();
+      for (const line of out.split('\n')) {
+        const match = line.match(/\s(h264_[a-z0-9]+|libx264)\s/);
+        if (match) found.add(match[1]);
+      }
+      resolve(found);
+    });
+  });
+}
+
+function probeEncoder(ffmpeg, name) {
+  const args = ['-hide_banner', '-loglevel', 'error'];
+  if (name === 'h264_vaapi') args.push('-vaapi_device', process.env.VAAPI_DEVICE || '/dev/dri/renderD128');
+  args.push('-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=1', '-frames:v', '1', '-an');
+  if (name === 'h264_vaapi') args.push('-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi');
+  else args.push('-c:v', name);
+  args.push('-f', 'null', '-');
+  return new Promise((resolve) => {
+    const child = spawn(ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve(false);
+    }, 4000);
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
+}
+
+async function expandFrames(dir, frames, repeats, tail) {
+  let count = 0;
+  let last = frames[0].path;
+  for (let i = 0; i < frames.length; i += 1) {
+    const times = clamp(Math.floor(Number(repeats[i]) || 1), 1, 96);
+    for (let copy = 0; copy < times; copy += 1) {
+      count += 1;
+      const dest = path.join(dir, `out_${String(count).padStart(4, '0')}.jpg`);
+      await fs.copyFile(frames[i].path, dest);
+      last = dest;
+    }
+  }
+  const visual = count;
+  for (let extra = 0; extra < tail; extra += 1) {
+    count += 1;
+    await fs.copyFile(last, path.join(dir, `out_${String(count).padStart(4, '0')}.jpg`));
+  }
+  return { count, visual };
+}
+
+function codecArgs(encoder) {
+  if (encoder.name === 'h264_nvenc') {
+    return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '19', '-pix_fmt', 'yuv420p', '-profile:v', 'high'];
+  }
+  if (encoder.name === 'h264_amf') {
+    return ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '18', '-qp_p', '20', '-pix_fmt', 'yuv420p'];
+  }
+  if (encoder.name === 'h264_qsv') return ['-c:v', 'h264_qsv', '-global_quality', '18'];
+  if (encoder.name === 'h264_videotoolbox') {
+    return ['-c:v', 'h264_videotoolbox', '-q:v', '55', '-pix_fmt', 'yuv420p', '-profile:v', 'high'];
+  }
+  if (encoder.name === 'h264_vaapi') return ['-c:v', 'h264_vaapi', '-qp', '20'];
+  return ['-c:v', 'libx264', '-profile:v', 'high', '-level:v', '4.0', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'veryfast'];
 }
 
 function safeExt(name = '') {

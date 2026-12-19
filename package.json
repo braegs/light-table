@@ -1,9 +1,9 @@
 {
   "name": "light-table",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "A beginner 1080p hand-drawn animation studio with onion skinning, cartoon audio, and TV-ready MP4 export.",
+  "description": "A beginner 1080p hand-drawn animation studio with layers, cartoon text, onion skinning, cartoon audio, and TV-ready MP4 export.",
   "scripts": {
     "generate-sounds": "node scripts/generate-sounds.mjs",
     "postinstall": "node scripts/generate-sounds.mjs",

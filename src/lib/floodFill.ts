@@ -14,6 +14,7 @@ export function floodFill(
   y: number,
   fill: RGBA,
   tolerance: number,
+  smartPaper = false,
 ): boolean {
   const px = Math.floor(x);
   const py = Math.floor(y);
@@ -35,8 +36,10 @@ export function floodFill(
     return false;
   }
 
+  const paperClick = smartPaper && ta < 20;
   const matches = (nx: number, ny: number): boolean => {
     const o = (ny * width + nx) * 4;
+    if (paperClick && data[o + 3] < 56) return true;
     return (
       Math.abs(data[o] - tr) <= tolerance &&
       Math.abs(data[o + 1] - tg) <= tolerance &&

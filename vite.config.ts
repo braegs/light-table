@@ -11,6 +11,6 @@ export default defineConfig({
     },
   },
   build: {
-    target: 'safari15',
+    target: ['es2018', 'safari12', 'firefox78', 'chrome80'],
   },
 });

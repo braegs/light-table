@@ -8,24 +8,32 @@ export type ExportClip = {
   volume: number;
 };
 
+export type ExportResult = {
+  blob: Blob
+  accel: 'gpu' | 'cpu'
+  encoder: string
+}
+
 export async function requestMp4(options: {
-  name: string;
-  fps: number;
-  frames: Blob[];
-  holdFrames: number;
-  clips: ExportClip[];
-  onProgress: (phase: 'upload' | 'build', ratio: number) => void;
-}): Promise<Blob> {
+  name: string
+  fps: number
+  frames: Blob[]
+  repeats: number[]
+  holdFrames: number
+  clips: ExportClip[]
+  onProgress: (phase: 'upload' | 'build', ratio: number) => void
+}): Promise<ExportResult> {
   const manifest = {
     name: options.name,
     fps: options.fps,
+    repeats: options.repeats,
     holdFrames: options.holdFrames,
     clips: options.clips.map((clip, audioIndex) => ({
       audioIndex,
       startFrame: clip.startFrame,
       volume: clip.volume,
     })),
-  };
+  }
   const body = new FormData();
   body.append('manifest', JSON.stringify(manifest));
   for (const frame of options.frames) body.append('frame', frame, 'frame.jpg');
@@ -42,8 +50,13 @@ export async function requestMp4(options: {
     xhr.onload = () => {
       const blob = xhr.response as Blob;
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(blob);
-        return;
+        const accelHeader = (xhr.getResponseHeader('X-Light-Table-Accel') || '').toLowerCase()
+        resolve({
+          blob,
+          accel: accelHeader === 'gpu' ? 'gpu' : 'cpu',
+          encoder: xhr.getResponseHeader('X-Light-Table-Encoder') || 'libx264',
+        })
+        return
       }
       blob.text().then(
         (text) => reject(new Error(shortError(text))),
