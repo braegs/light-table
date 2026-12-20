@@ -1,6 +1,14 @@
 # Light Table
 
-A beginner animation studio for drawing 1080p cartoons, one frame at a time. It is meant to feel like a sheet of paper on a warm desk, and it is built to run in Microsoft Edge on a Windows PC and Safari on an iPad.
+**A kid-friendly, 1080p hand-drawn 2D animation studio.**
+
+## Why I Made Light Table
+
+I built Light Table for my son. He was excited about animation and wanted to make his own cartoons, but the animation programs that were available were a little too complicated. They made assumptions that younger kids don't necessarily have.
+
+I wanted him, and other kids like him, to be able to sit down and just draw: flip through frames one at a time, add cartoon sounds and cartoon text, and then export real 1080p movies they can post to the Internet. My hope is that he can start building a following with his own creations, and that other young animators can do the same.
+
+Light Table is meant to feel like a sheet of paper on a warm desk. It runs in Microsoft Edge on a Windows PC and Safari on an iPad, and it works on Macs, Linux, older computers, and machines without a GPU.
 
 ## Windows PC
 
@@ -42,7 +50,7 @@ npm test
 
 ## Sounds
 
-Every bundled effect and song is a WAV file in `public/sounds/`, committed in the repo, and the studio loads them from `/sounds/*.wav`. The same files are rebuilt by `scripts/generate-sounds.mjs` during `npm install` and `npm run build`, so a fresh clone or an unzipped folder still gets all 12 sounds even if those WAVs were left out. They were composed for Light Table and dedicated to the public domain under **CC0 1.0**. See `public/sounds/CREDITS.txt`.
+The studio loads its cartoon sound effects and songs from `/sounds/*.wav`. The same files are rebuilt by `scripts/generate-sounds.mjs` during `npm install` and `npm run build`, so a fresh clone or an unzipped folder still gets all 12 sounds even if those WAVs were left out. They were composed for Light Table and dedicated to the public domain under **CC0 1.0**. See `public/sounds/CREDITS.txt`.
 
 ## TV video
 
@@ -63,3 +71,9 @@ When the video starts, the server tries a hardware H.264 encoder if one answers 
 - Drag the scrub line to flip through frames. Edits auto-save, with Undo and Redo for more than 40 steps (**Ctrl+Z**, **Ctrl+Y**).
 
 `src/phase2/inbetween.ts` is the unused hook for a later tracing-guide helper. It does not ask for an API key or a login.
+
+## Use, Fork & Customize
+
+Light Table is released under the [MIT License](LICENSE). You are free to use it, study it, improve it, and customize it for your own purposes, including for your own kids, classroom, or projects. Fork it and make it yours.
+
+Changes to this main repository need the owner's approval. If you have an improvement to suggest, open a pull request and it will be reviewed before anything is merged.
